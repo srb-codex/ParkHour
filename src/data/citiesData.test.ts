@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES, searchCities } from './cities';
+import { CITIES_DATA } from './citiesData';
 import { parseTimeToMinutes } from '../engine/scheduleEngine';
 import type { TimeRange } from '../types/parking';
 
@@ -18,11 +19,12 @@ function validateRanges(ranges: TimeRange[], context: string) {
   }
 }
 
-describe('Spain 52 Capitals Dataset Integrity', () => {
-  it('contains all 50 provincial capitals plus Ceuta and Melilla (52 cities)', () => {
-    expect(CITIES.length).toBe(52);
+describe('Spain Municipalities Dataset Integrity', () => {
+  it('contains all 52 capitals plus 300+ Spanish municipalities with unique IDs', () => {
+    expect(CITIES_DATA.length).toBe(52);
+    expect(CITIES.length).toBeGreaterThanOrEqual(350);
     const ids = new Set(CITIES.map((c) => c.id));
-    expect(ids.size).toBe(52);
+    expect(ids.size).toBe(CITIES.length);
   });
 
   it('has valid coordinates, timezones, and well-formed schedules for every city', () => {
@@ -56,10 +58,12 @@ describe('Spain 52 Capitals Dataset Integrity', () => {
     }
   });
 
-  it('supports accent-insensitive and alias search', () => {
+  it('supports accent-insensitive and alias search including non-capital municipalities', () => {
     expect(searchCities('malaga').some((c) => c.id === 'malaga')).toBe(true);
     expect(searchCities('donostia').some((c) => c.id === 'san-sebastian')).toBe(true);
     expect(searchCities('la coruna').some((c) => c.id === 'a-coruna')).toBe(true);
     expect(searchCities('mallorca').some((c) => c.id === 'palma')).toBe(true);
+    expect(searchCities('pozuelo').some((c) => c.id === 'pozuelo-de-alarcon')).toBe(true);
+    expect(searchCities('gijon').some((c) => c.id === 'gijon')).toBe(true);
   });
 });

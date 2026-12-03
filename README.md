@@ -1,6 +1,6 @@
 # ParkHour
 
-PWA móvil-first (online y 100% offline) para consultar al instante si las zonas de aparcamiento regulado (ORA, SER, AREA, OTA, OLA, etc.) son **de pago o gratuitas** en las **50 capitales de provincia de España + Ceuta y Melilla (52 ciudades)**.
+PWA móvil-first (online y 100% offline) para consultar al instante si las zonas de aparcamiento regulado (ORA, SER, AREA, OTA, OLA, etc.) son **de pago o gratuitas** en **369 municipios de España** (las 52 capitales + más de 315 localidades con zona regulada).
 
 ## Características
 

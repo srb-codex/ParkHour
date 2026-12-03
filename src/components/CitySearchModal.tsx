@@ -21,17 +21,23 @@ export function CitySearchModal({
   onClose,
 }: CitySearchModalProps) {
   const [query, setQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       setQuery('');
+      setShowAll(false);
       const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
       return () => window.clearTimeout(timer);
     }
   }, [open]);
 
   const filtered = useMemo(() => searchCities(query), [query]);
+  const visibleCities = useMemo(
+    () => (query.trim() || showAll ? filtered : filtered.slice(0, 80)),
+    [filtered, query, showAll],
+  );
 
   const favoriteCities = useMemo(
     () =>
@@ -60,7 +66,7 @@ export function CitySearchModal({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar capital o provincia..."
+              placeholder="Buscar municipio o provincia..."
               className="w-full rounded-xl bg-slate-100 py-2.5 pl-9 pr-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-800 dark:text-white"
             />
           </div>
@@ -105,29 +111,40 @@ export function CitySearchModal({
             <h3 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
               {query.trim()
                 ? `Resultados (${filtered.length})`
-                : `Todas las capitales (${CITIES.length})`}
+                : `Todos los municipios (${CITIES.length})`}
             </h3>
 
             {filtered.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                No se encontró ninguna capital para «{query}».
+                No se encontró ningún municipio para «{query}».
               </div>
             ) : (
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-                {filtered.map((city) => (
-                  <CityRow
-                    key={city.id}
-                    city={city}
-                    isActive={city.id === activeCityId}
-                    isFavorite={favoriteIds.includes(city.id)}
-                    onSelect={() => {
-                      onSelectCity(city);
-                      onClose();
-                    }}
-                    onToggleFavorite={() => onToggleFavorite(city.id)}
-                  />
-                ))}
-              </ul>
+              <>
+                <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                  {visibleCities.map((city) => (
+                    <CityRow
+                      key={city.id}
+                      city={city}
+                      isActive={city.id === activeCityId}
+                      isFavorite={favoriteIds.includes(city.id)}
+                      onSelect={() => {
+                        onSelectCity(city);
+                        onClose();
+                      }}
+                      onToggleFavorite={() => onToggleFavorite(city.id)}
+                    />
+                  ))}
+                </ul>
+                {!query.trim() && !showAll && filtered.length > 80 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll(true)}
+                    className="mt-3 w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-semibold text-blue-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-blue-400"
+                  >
+                    Mostrar los {filtered.length} municipios
+                  </button>
+                )}
+              </>
             )}
           </section>
         </div>

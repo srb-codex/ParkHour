@@ -260,8 +260,8 @@ export function App() {
         {gpsMeta && !gpsMeta.isWithinRadius && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
             Estás a <strong>{gpsMeta.distanceKm} km</strong> de{' '}
-            <strong>{gpsMeta.city.name}</strong> (la capital soportada más
-            cercana). Si estás en otro municipio, consulta la señalización local.
+            <strong>{gpsMeta.city.name}</strong> (el municipio regulado más
+            cercano). Si estás en otra localidad, consulta la señalización local.
           </div>
         )}
 
@@ -377,7 +377,7 @@ export function App() {
             Comprueba siempre la señalización vertical y el parquímetro antes de
             estacionar.
           </p>
-          <p>ParkHour · 52 capitales de España · 100% offline</p>
+          <p>ParkHour · {CITIES.length} municipios de España · 100% offline</p>
         </footer>
         </main>
       </div>
