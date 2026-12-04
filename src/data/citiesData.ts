@@ -513,6 +513,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.bilbao.eus',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1519,6 +1521,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.paeria.cat',
+    hasMap: true,
+    mapSource: { type: 'official_gis', label: 'SIG Paeria de Lleida' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1579,6 +1583,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.oralogrono.org',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1795,6 +1801,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.smassa.eu',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2011,6 +2019,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.ovdaparcamientos.es',
+    hasMap: true,
+    mapSource: { type: 'official_plan_digitized', label: 'Plano oficial sectores ORA Oviedo' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2589,6 +2599,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://aussa.es/servicio/estacionamiento-regulado/sevilla/',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
