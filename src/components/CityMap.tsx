@@ -3,7 +3,13 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ExternalLink, LocateFixed, Map as MapIcon, ZoomIn } from 'lucide-react';
 import { formatMinutesRemaining } from '../engine/scheduleEngine';
-import type { City, ParkingZone, ZoneColor, ZoneStatus } from '../types/parking';
+import type {
+  City,
+  MapSourceType,
+  ParkingZone,
+  ZoneColor,
+  ZoneStatus,
+} from '../types/parking';
 
 interface ZoneEvaluation {
   zone: ParkingZone;
@@ -51,6 +57,32 @@ interface BoundFeature {
   layer: L.Layer;
   props: GeoJsonFeatureProps;
 }
+
+const MAP_SOURCE_STYLES: Record<
+  MapSourceType,
+  { badgeClass: string; defaultLabel: string }
+> = {
+  official_gis: {
+    badgeClass:
+      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300',
+    defaultLabel: 'Datos abiertos oficiales',
+  },
+  official_plan_digitized: {
+    badgeClass:
+      'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-300',
+    defaultLabel: 'Plano oficial digitalizado',
+  },
+  official_street_list: {
+    badgeClass:
+      'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-300',
+    defaultLabel: 'Callejero oficial (CartoCiudad)',
+  },
+  osm: {
+    badgeClass:
+      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300',
+    defaultLabel: 'OpenStreetMap',
+  },
+};
 
 /**
  * Standardized tariff color palette across all cities:
@@ -645,14 +677,29 @@ export function CityMap({
       {/* Tariff Legend + Interactive Sectors */}
       {(activeLegend.length > 0 || sectors.length > 0) && (
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-          {/* Tariff color key */}
+          {/* Tariff color key + Map Source Origin Badge */}
           {activeLegend.length > 0 && (
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                {streetModeActive
-                  ? 'Calles visibles por color'
-                  : 'Tipos de tarifa'}
-              </p>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  {streetModeActive
+                    ? 'Calles visibles por color'
+                    : 'Tipos de tarifa'}
+                </p>
+                {(() => {
+                  const srcType: MapSourceType =
+                    city.mapSource?.type ?? 'official_gis';
+                  const style = MAP_SOURCE_STYLES[srcType];
+                  const label = city.mapSource?.label || style.defaultLabel;
+                  return (
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${style.badgeClass}`}
+                    >
+                      Origen: {label}
+                    </span>
+                  );
+                })()}
+              </div>
               <div className="flex flex-wrap gap-2">
                 {activeLegend.map((t) => (
                   <span

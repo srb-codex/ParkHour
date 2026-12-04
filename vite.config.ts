@@ -54,11 +54,11 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: /\.geojson$/,
-            handler: 'CacheFirst',
+            handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'parkhour-city-maps-v1',
+              cacheName: 'parkhour-city-maps-v2',
               expiration: {
-                maxEntries: 60,
+                maxEntries: 250,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
             },

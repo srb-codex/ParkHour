@@ -118,6 +118,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.coruna.gal',
+    hasMap: true,
+    mapSource: { type: 'osm', label: 'OpenStreetMap' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -202,6 +204,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.emisalba.es',
+    hasMap: true,
+    mapSource: { type: 'osm', label: 'OpenStreetMap' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -281,6 +285,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.roaalmeria.com',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -414,6 +420,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://www.areaverda.cat',
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Open Data BCN' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -543,6 +550,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.oraburgos.es',
+    hasMap: true,
+    mapSource: { type: 'osm', label: 'OpenStreetMap' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -577,6 +586,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.ayto-caceres.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -657,6 +668,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.emasacadiz.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -695,6 +708,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.oracastellon.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -842,6 +857,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.cordoba.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -948,6 +965,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://web.girona.cat',
+    hasMap: true,
+    mapSource: { type: 'osm', label: 'OpenStreetMap' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1049,6 +1068,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.oragranada.org',
+    hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Mapa oficial Movilidad Granada (KML)' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1104,6 +1125,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://oraguadalajara.com',
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Datos abiertos Guadalajara' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1157,6 +1179,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.huelva.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1285,6 +1309,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.sagulpa.com',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1333,6 +1359,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.eulsa.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1721,6 +1749,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://www.madrid.es',
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Datos abiertos Ayto. Madrid' },
     streetLayer: {
       type: 'arcgis',
       url: 'https://sigma.madrid.es/hosted/rest/services/GEOPORTAL/SERVICIO_DE_ESTACIONAMIENTO_REGULADO/MapServer/4',
@@ -1896,6 +1925,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://aparcamurcia.app',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2050,6 +2081,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.ora-palencia.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2089,6 +2122,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.mobipalma.mobi',
+    hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Mapa oficial Mobipalma (KML)' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2174,6 +2209,7 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'SIG Municipal Pamplona' },
     sourceUrl: 'https://www.pamplona.es',
     lastVerified: VERIFIED_DATE,
   },
@@ -2248,6 +2284,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://www.orasalamanca.es',
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Datos abiertos Salamanca' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2301,6 +2338,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.donostia.eus/ataria/es/web/hirigintza-eta-mugikortasuna/mugikortasuna/ota-mapa',
+    hasMap: true,
+    mapSource: { type: 'official_gis', label: 'GeoDonostia (Ayto. San Sebastián)' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2394,6 +2433,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://ola-santander.com',
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Datos abiertos Santander' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2434,6 +2474,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.segovia.es',
+    hasMap: true,
+    mapSource: { type: 'osm', label: 'OpenStreetMap' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2669,6 +2711,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://aparcamentstgn.com',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2809,6 +2853,7 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'SIG Municipal Toledo' },
     sourceUrl: 'https://toledo-ora.es',
     lastVerified: VERIFIED_DATE,
   },
@@ -2877,6 +2922,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://ora-valencia.es',
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Datos abiertos València' },
     streetLayer: {
       type: 'arcgis',
       url: 'https://geoportal.valencia.es/server/rest/services/OPENDATA/Trafico/MapServer/205',
@@ -2939,6 +2985,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://valladolidora.com',
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Datos abiertos Valladolid' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -3041,6 +3088,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://orazamora.com',
     hasMap: true,
+    mapSource: { type: 'official_gis', label: 'Datos abiertos Zamora' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -3125,6 +3173,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.zaragoza.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
 ];

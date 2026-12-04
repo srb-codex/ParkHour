@@ -91,6 +91,18 @@ export interface ArcGisStreetLayerConfig {
   outFields?: string;
 }
 
+export type MapSourceType =
+  | 'official_gis'
+  | 'official_plan_digitized'
+  | 'official_street_list'
+  | 'osm';
+
+export interface MapSourceInfo {
+  type: MapSourceType;
+  label: string;
+  updatedAt?: string;
+}
+
 export interface City {
   id: string;
   name: string;
@@ -111,6 +123,8 @@ export interface City {
   sourceUrl?: string;
   /** True when a GeoJSON zone map exists in public/maps/<id>.geojson */
   hasMap?: boolean;
+  /** Provenance metadata for the map geometry shown to the user */
+  mapSource?: MapSourceInfo;
   /** Optional live street-level layer loaded on demand when zoomed in */
   streetLayer?: ArcGisStreetLayerConfig;
   generalNotes?: string;
