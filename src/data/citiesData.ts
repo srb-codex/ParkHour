@@ -245,6 +245,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.oragruaalicante.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -341,6 +343,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.avila.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -742,6 +746,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.amgevicesa.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -807,6 +813,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.oraciudadreal.com',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -915,6 +923,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.ora-cuenca.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1220,6 +1230,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://orahuesca.com',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -1268,6 +1280,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.aytojaen.es',
+    hasMap: true,
+    mapSource: { type: 'official_plan_digitized', label: 'Plano zonas ORA Jaén' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2643,6 +2657,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.soria.es',
+    hasMap: true,
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2772,6 +2788,8 @@ export const CITIES_DATA: City[] = [
     ],
     verified: true,
     sourceUrl: 'https://www.teruel.es',
+    hasMap: true,
+    mapSource: { type: 'official_plan_digitized', label: 'Plano zonas ORA Teruel' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -3066,9 +3084,49 @@ export const CITIES_DATA: City[] = [
         holidaysFree: true,
         notes: 'Máximo 15 o 30 minutos según señalización vertical.',
       },
+      {
+        id: 'green',
+        name: 'Zona Verde (Residentes y visitantes)',
+        color: 'green',
+        type: 'paid',
+        maxDurationMinutes: 480,
+        schedule: SCHED_STD_10_14_16_20_SAT,
+        seasonalRules: [
+          {
+            id: 'vitoria-august-free-green',
+            label: 'Agosto gratuito (del 1 al 31 de agosto)',
+            startMonth: 8,
+            startDay: 1,
+            endMonth: 8,
+            endDay: 31,
+            schedule: {
+              weekdays: [],
+              saturday: [],
+              sunday: [],
+            },
+          },
+        ],
+        holidaysFree: true,
+        notes: 'Estacionamiento de larga estancia y residentes en Zona 2. Gratis todo agosto.',
+      },
+      {
+        id: 'red',
+        name: 'Exclusiva Residentes (Verde-Rojo)',
+        color: 'red',
+        type: 'paid',
+        schedule: {
+          weekdays: [{ start: '00:00', end: '24:00' }],
+          saturday: [{ start: '00:00', end: '24:00' }],
+          sunday: [{ start: '00:00', end: '24:00' }],
+        },
+        holidaysFree: false,
+        notes: 'Exclusiva para residentes con distintivo OTA 24h, incluido agosto.',
+      },
     ],
     verified: true,
     sourceUrl: 'https://www.vitoria-gasteiz.org',
+    hasMap: true,
+    mapSource: { type: 'official_gis', label: 'GeoVitoria (Ayto. Vitoria-Gasteiz)' },
     lastVerified: VERIFIED_DATE,
   },
   {

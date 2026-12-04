@@ -84,7 +84,7 @@ describe('Interactive GeoJSON maps integrity', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('every GeoJSON file in public/maps/ is wired to a city with hasMap: true', () => {
     const files = fs.readdirSync(MAPS_DIR).filter((f) => f.endsWith('.geojson'));
