@@ -119,7 +119,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://www.coruna.gal',
     hasMap: true,
-    mapSource: { type: 'osm', label: 'OpenStreetMap' },
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -205,7 +205,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://www.emisalba.es',
     hasMap: true,
-    mapSource: { type: 'osm', label: 'OpenStreetMap' },
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -978,7 +978,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://web.girona.cat',
     hasMap: true,
-    mapSource: { type: 'osm', label: 'OpenStreetMap' },
+    mapSource: { type: 'official_plan_digitized', label: 'Plano oficial Zona Blava i Verda Girona' },
     lastVerified: VERIFIED_DATE,
   },
   {
@@ -2499,7 +2499,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://www.segovia.es',
     hasMap: true,
-    mapSource: { type: 'osm', label: 'OpenStreetMap' },
+    mapSource: { type: 'official_street_list', label: 'Ordenanza / callejero oficial' },
     lastVerified: VERIFIED_DATE,
   },
   {
