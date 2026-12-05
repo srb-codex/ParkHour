@@ -557,7 +557,7 @@ export const CITIES_DATA: City[] = [
     verified: true,
     sourceUrl: 'https://www.oraburgos.es',
     hasMap: true,
-    mapSource: { type: 'osm', label: 'OpenStreetMap' },
+    mapSource: { type: 'official_street_list', label: 'Ordenanza ORA Burgos (Sectores A–I)', updatedAt: '2026-12-05' },
     lastVerified: VERIFIED_DATE,
   },
   {
