@@ -899,7 +899,7 @@ export function CityMap({
       )}
 
       {/* Map Container */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-200 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="relative isolate z-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-200 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div
           ref={containerRef}
           className="h-[58dvh] min-h-[360px] w-full z-0"

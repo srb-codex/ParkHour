@@ -71,7 +71,7 @@ export function CitySearchModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-slate-50 dark:bg-slate-950"
+      className="fixed inset-0 z-[1100] flex flex-col bg-slate-50 dark:bg-slate-950"
       role="dialog"
       aria-modal="true"
       aria-label="Seleccionar ciudad"
