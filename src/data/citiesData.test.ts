@@ -65,5 +65,8 @@ describe('Spain Municipalities Dataset Integrity', () => {
     expect(searchCities('mallorca').some((c) => c.id === 'palma')).toBe(true);
     expect(searchCities('pozuelo').some((c) => c.id === 'pozuelo-de-alarcon')).toBe(true);
     expect(searchCities('gijon').some((c) => c.id === 'gijon')).toBe(true);
+    const vitoriaResults = searchCities('vitoria');
+    expect(vitoriaResults.some((c) => c.id === 'vitoria-gasteiz' && c.hasMap)).toBe(true);
+    expect(CITIES.some((c) => c.id === 'vitoria')).toBe(false);
   });
 });
