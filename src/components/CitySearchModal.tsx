@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, Search, Star, X } from 'lucide-react';
+import { Map as MapIcon, MapPin, Search, Star, X } from 'lucide-react';
 import { CITIES, searchCities } from '../data/cities';
 import type { City } from '../types/parking';
 
@@ -21,19 +21,30 @@ export function CitySearchModal({
   onClose,
 }: CitySearchModalProps) {
   const [query, setQuery] = useState('');
+  const [onlyWithMap, setOnlyWithMap] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       setQuery('');
+      setOnlyWithMap(false);
       setShowAll(false);
       const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
       return () => window.clearTimeout(timer);
     }
   }, [open]);
 
-  const filtered = useMemo(() => searchCities(query), [query]);
+  const mappedCitiesCount = useMemo(
+    () => CITIES.filter((c) => c.hasMap).length,
+    [],
+  );
+
+  const filtered = useMemo(() => {
+    const base = searchCities(query);
+    return onlyWithMap ? base.filter((c) => c.hasMap) : base;
+  }, [query, onlyWithMap]);
+
   const visibleCities = useMemo(
     () => (query.trim() || showAll ? filtered : filtered.slice(0, 80)),
     [filtered, query, showAll],
@@ -43,11 +54,20 @@ export function CitySearchModal({
     () =>
       favoriteIds
         .map((id) => CITIES.find((c) => c.id === id))
-        .filter((c): c is City => Boolean(c)),
-    [favoriteIds],
+        .filter((c): c is City => Boolean(c))
+        .filter((c) => !onlyWithMap || Boolean(c.hasMap)),
+    [favoriteIds, onlyWithMap],
   );
 
   if (!open) return null;
+
+  const listHeading = query.trim()
+    ? onlyWithMap
+      ? `Resultados con mapa (${filtered.length})`
+      : `Resultados (${filtered.length})`
+    : onlyWithMap
+      ? `Municipios con mapa (${filtered.length})`
+      : `Todos los municipios (${CITIES.length})`;
 
   return (
     <div
@@ -56,28 +76,64 @@ export function CitySearchModal({
       aria-modal="true"
       aria-label="Seleccionar ciudad"
     >
-      {/* Top search bar */}
+      {/* Top search bar + filter pills */}
       <div className="safe-top border-b border-slate-200 bg-white px-4 pb-3 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-lg items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              ref={inputRef}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar municipio o provincia..."
-              className="w-full rounded-xl bg-slate-100 py-2.5 pl-9 pr-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-800 dark:text-white"
-            />
+        <div className="mx-auto max-w-lg space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                ref={inputRef}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar municipio o provincia..."
+                className="w-full rounded-xl bg-slate-100 py-2.5 pl-9 pr-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl p-2.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              aria-label="Cerrar buscador"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl p-2.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            aria-label="Cerrar buscador"
-          >
-            <X className="h-5 w-5" />
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={!onlyWithMap}
+              onClick={() => {
+                setOnlyWithMap(false);
+                setShowAll(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                !onlyWithMap
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              Todos ({CITIES.length})
+            </button>
+            <button
+              type="button"
+              aria-pressed={onlyWithMap}
+              onClick={() => {
+                setOnlyWithMap(true);
+                setShowAll(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                onlyWithMap
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              Con mapa ({mappedCitiesCount})
+            </button>
+          </div>
         </div>
       </div>
 
@@ -109,14 +165,25 @@ export function CitySearchModal({
 
           <section>
             <h3 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              {query.trim()
-                ? `Resultados (${filtered.length})`
-                : `Todos los municipios (${CITIES.length})`}
+              {listHeading}
             </h3>
 
             {filtered.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                No se encontró ningún municipio para «{query}».
+              <div className="space-y-2 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                <p>
+                  {onlyWithMap && query.trim()
+                    ? `No hay municipios con mapa para «${query}».`
+                    : `No se encontró ningún municipio para «${query}».`}
+                </p>
+                {onlyWithMap && (
+                  <button
+                    type="button"
+                    onClick={() => setOnlyWithMap(false)}
+                    className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Ver también municipios sin mapa
+                  </button>
+                )}
               </div>
             ) : (
               <>
@@ -180,7 +247,7 @@ function CityRow({
             isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'
           }`}
         />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p
             className={`truncate text-sm font-medium ${
               isActive
@@ -192,10 +259,19 @@ function CityRow({
           </p>
           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
             {city.serviceName} · {city.province}
-            {city.hasMap ? ' · Mapa disponible' : ''}
           </p>
         </div>
       </button>
+
+      {city.hasMap && (
+        <span
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+          title="Mapa interactivo disponible"
+        >
+          <MapIcon className="h-3 w-3" />
+          Mapa
+        </span>
+      )}
 
       <button
         type="button"

@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ExternalLink, LocateFixed, Map as MapIcon, ZoomIn } from 'lucide-react';
+import {
+  ExternalLink,
+  LocateFixed,
+  Map as MapIcon,
+  Navigation,
+  ZoomIn,
+} from 'lucide-react';
 import { formatMinutesRemaining } from '../engine/scheduleEngine';
+import { matchPositionToGeoJson } from '../engine/spatialMatch';
 import type {
   City,
   MapSourceType,
   ParkingZone,
+  TimeRange,
   ZoneColor,
   ZoneStatus,
 } from '../types/parking';
@@ -19,7 +27,7 @@ interface ZoneEvaluation {
 interface CityMapProps {
   city: City;
   zoneEvaluations: ZoneEvaluation[];
-  userCoords: { lat: number; lng: number } | null;
+  userCoords: { lat: number; lng: number; accuracy?: number } | null;
   onLocate: () => void;
   locating: boolean;
 }
@@ -48,6 +56,7 @@ interface SectorItem {
 
 interface LegendTariffItem {
   id: string;
+  zoneId: string;
   label: string;
   stroke: string;
   fill: string;
@@ -56,6 +65,7 @@ interface LegendTariffItem {
 interface BoundFeature {
   layer: L.Layer;
   props: GeoJsonFeatureProps;
+  isLine: boolean;
 }
 
 const MAP_SOURCE_STYLES: Record<
@@ -124,12 +134,87 @@ function mapStreetColorToZone(rawColor?: string): {
   return { zoneId: 'blue', color: 'blue', label: rawColor || 'Zona regulada' };
 }
 
+function getRawBandColor(p: ArcGisBandProps, colorField: string): string | undefined {
+  const val = p[colorField] ?? p.Color ?? p.color;
+  return typeof val === 'string' ? val : undefined;
+}
+
+function buildBandLabel(p: ArcGisBandProps, fallback: string): string {
+  const detailParts: string[] = [];
+  if (p.Res_NumPlazas) {
+    detailParts.push(
+      `${p.Res_NumPlazas} ${p.Res_NumPlazas === 1 ? 'plaza' : 'plazas'}`,
+    );
+  }
+  if (p.Bateria_Linea) {
+    detailParts.push(`en ${p.Bateria_Linea.toLowerCase()}`);
+  }
+  return detailParts.length > 0 ? detailParts.join(' ') : fallback;
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function formatPopupRanges(ranges: TimeRange[]): string {
+  if (ranges.length === 0) return 'Gratis';
+  if (
+    ranges.length === 1 &&
+    ranges[0].start === '00:00' &&
+    ranges[0].end === '24:00'
+  ) {
+    return '24 horas';
+  }
+  return ranges.map((r) => `${r.start}–${r.end}`).join(' y ');
+}
+
+function formatDurationMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+function getZoneStatusPresentation(zone: ParkingZone, status: ZoneStatus) {
+  const isPaidNow = status.isActive && zone.type === 'paid';
+  const isLimitedNow = status.isActive && zone.type === 'free_limited';
+  const isFreeNow = !status.isActive;
+
+  if (isPaidNow) {
+    return {
+      isPaidNow,
+      isLimitedNow,
+      isFreeNow,
+      label: 'DE PAGO AHORA',
+      popupBg: '#ffe4e6',
+      popupColor: '#be123c',
+      nextVerb: 'De pago hasta',
+    };
+  }
+  if (isLimitedNow) {
+    return {
+      isPaidNow,
+      isLimitedNow,
+      isFreeNow,
+      label: 'GRATIS CON LÍMITE',
+      popupBg: '#fef3c7',
+      popupColor: '#b45309',
+      nextVerb: 'Control hasta',
+    };
+  }
+  return {
+    isPaidNow,
+    isLimitedNow,
+    isFreeNow,
+    label: 'GRATIS AHORA',
+    popupBg: '#d1fae5',
+    popupColor: '#047857',
+    nextVerb: 'Gratis hasta',
+  };
 }
 
 function buildPopupHtml(
@@ -148,41 +233,45 @@ function buildPopupHtml(
   const heading = sectorTitle
     ? `${escapeHtml(zone.name)} · ${sectorTitle}`
     : escapeHtml(zone.name);
-  const isPaid = status.isActive && zone.type === 'paid';
-  const badgeBg = isPaid ? '#ffe4e6' : '#d1fae5';
-  const badgeColor = isPaid ? '#be123c' : '#047857';
-  const badgeText = isPaid ? 'DE PAGO AHORA' : 'GRATIS AHORA';
+  const pres = getZoneStatusPresentation(zone, status);
 
   let nextLine = '';
   if (status.nextChange) {
-    const verb = isPaid ? 'De pago hasta' : 'Gratis hasta';
     const rem = formatMinutesRemaining(status.nextChange.minutesUntil);
+    const remPrefix = pres.isFreeNow ? 'en ' : 'quedan ';
     nextLine = `<div style="margin-top:6px;font-size:12px;color:#334155">
-      ${verb} <strong>${escapeHtml(status.nextChange.dayLabel)} ${escapeHtml(status.nextChange.localTime)}</strong> (${escapeHtml(rem)})
+      ${pres.nextVerb} <strong>${escapeHtml(status.nextChange.dayLabel)} ${escapeHtml(status.nextChange.localTime)}</strong> (${remPrefix}${escapeHtml(rem)})
     </div>`;
   }
 
+  const todaySchedule = formatPopupRanges(status.todayRanges);
+  const scheduleLine = `<div style="margin-top:4px;font-size:11px;color:#475569">
+    Horario hoy: <strong>${escapeHtml(todaySchedule)}</strong>
+  </div>`;
+
+  const reasonLine = status.reason
+    ? `<div style="margin-top:3px;font-size:11px;color:#64748b">${escapeHtml(status.reason)}</div>`
+    : '';
+
   const maxLine = zone.maxDurationMinutes
-    ? `<div style="margin-top:4px;font-size:11px;color:#475569">
-        Tiempo máximo: <strong>${
-          zone.maxDurationMinutes >= 60
-            ? `${Math.floor(zone.maxDurationMinutes / 60)}h${zone.maxDurationMinutes % 60 ? ` ${zone.maxDurationMinutes % 60}m` : ''}`
-            : `${zone.maxDurationMinutes} min`
-        }</strong>
+    ? `<div style="margin-top:3px;font-size:11px;color:#475569">
+        Tiempo máximo: <strong>${formatDurationMinutes(zone.maxDurationMinutes)}</strong>
       </div>`
     : '';
 
   const noteLine = props.sectorNote
-    ? `<div style="margin-top:5px;font-size:11px;color:#64748b">${escapeHtml(props.sectorNote)}</div>`
+    ? `<div style="margin-top:4px;font-size:11px;color:#64748b">${escapeHtml(props.sectorNote)}</div>`
     : '';
 
-  return `<div style="font-family:system-ui,-apple-system,sans-serif;min-width:195px;line-height:1.35">
+  return `<div style="font-family:system-ui,-apple-system,sans-serif;min-width:205px;line-height:1.35">
     <div style="font-weight:700;font-size:13px;color:#0f172a;margin-bottom:5px">${heading}</div>
-    <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:${badgeBg};color:${badgeColor}">
-      ${badgeText}
+    <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:${pres.popupBg};color:${pres.popupColor}">
+      ${pres.label}
     </span>
     ${nextLine}
+    ${scheduleLine}
     ${maxLine}
+    ${reasonLine}
     ${noteLine}
   </div>`;
 }
@@ -199,11 +288,13 @@ export function CityMap({
   const geoLayerRef = useRef<L.GeoJSON | null>(null);
   const streetLayerRef = useRef<L.GeoJSON | null>(null);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
+  const userAccuracyCircleRef = useRef<L.Circle | null>(null);
   const featureLayersRef = useRef<Map<string, L.Layer>>(new Map());
   const boundFeaturesRef = useRef<BoundFeature[]>([]);
   const boundStreetFeaturesRef = useRef<BoundFeature[]>([]);
   const latestEvaluationsRef = useRef<ZoneEvaluation[]>(zoneEvaluations);
   latestEvaluationsRef.current = zoneEvaluations;
+  const pendingCenterRef = useRef(false);
 
   const [loadingMap, setLoadingMap] = useState(false);
   const [loadingStreets, setLoadingStreets] = useState(false);
@@ -214,6 +305,11 @@ export function CityMap({
   const [streetLegendTariffs, setStreetLegendTariffs] = useState<
     LegendTariffItem[]
   >([]);
+  const [loadedGeoJson, setLoadedGeoJson] =
+    useState<GeoJSON.FeatureCollection | null>(null);
+  const [streetGeoJson, setStreetGeoJson] =
+    useState<GeoJSON.FeatureCollection | null>(null);
+  const [activeTariffId, setActiveTariffId] = useState<string | null>(null);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -259,7 +355,10 @@ export function CityMap({
     setSectors([]);
     setLegendTariffs([]);
     setStreetLegendTariffs([]);
+    setLoadedGeoJson(null);
+    setStreetGeoJson(null);
     setStreetModeActive(false);
+    setActiveTariffId(null);
     setMapError(null);
 
     if (!city.hasMap) {
@@ -316,18 +415,28 @@ export function CityMap({
               TARIFF_COLOR_HEX[zoneEval?.zone.color ?? 'blue'] ??
               TARIFF_COLOR_HEX.blue;
 
-            const tariffKey = p.legendLabel || zoneEval?.zone.id || 'blue';
+            const resolvedZoneId = zoneEval?.zone.id || p.zoneId || 'blue';
+            const tariffKey = p.legendLabel || resolvedZoneId;
             if (!tariffMap.has(tariffKey)) {
               tariffMap.set(tariffKey, {
                 id: tariffKey,
+                zoneId: resolvedZoneId,
                 label: p.legendLabel || zoneEval?.zone.name || 'Zona regulada',
                 stroke: palette.stroke,
                 fill: palette.fill,
               });
             }
 
+            const isLine =
+              feature.geometry?.type === 'LineString' ||
+              feature.geometry?.type === 'MultiLineString';
+
             featureLayer.bindPopup(buildPopupHtml(p, zoneEval));
-            boundList.push({ layer: featureLayer, props: p });
+            boundList.push({
+              layer: featureLayer,
+              props: { ...p, zoneId: resolvedZoneId },
+              isLine,
+            });
 
             if (p.name) {
               items.push({
@@ -342,6 +451,7 @@ export function CityMap({
 
         geoLayerRef.current = layer;
         boundFeaturesRef.current = boundList;
+        setLoadedGeoJson(geojson);
         setSectors(items);
         setLegendTariffs(Array.from(tariffMap.values()));
 
@@ -381,10 +491,10 @@ export function CityMap({
       }
       boundStreetFeaturesRef.current = [];
       setStreetLegendTariffs([]);
+      setStreetGeoJson(null);
       setStreetModeActive(false);
+      setActiveTariffId(null);
       setLoadingStreets(false);
-      // Restore barrio polygon fill visibility when zoomed out
-      geoLayerRef.current?.setStyle({ fillOpacity: 0.18, opacity: 0.9 });
     };
 
     const loadVisibleStreets = () => {
@@ -403,9 +513,6 @@ export function CityMap({
       controller = new AbortController();
       setLoadingStreets(true);
       setStreetModeActive(true);
-
-      // Soften barrio polygons so colored street lines stand out crisply
-      geoLayerRef.current?.setStyle({ fillOpacity: 0.03, opacity: 0.35 });
 
       const colorField = cfg.colorField || 'Color';
       const b = map.getBounds();
@@ -440,19 +547,16 @@ export function CityMap({
           const streetTariffMap = new Map<string, LegendTariffItem>();
           const evals = latestEvaluationsRef.current;
 
-          const getRawColor = (p: ArcGisBandProps): string | undefined => {
-            const val = p[colorField] ?? p.Color ?? p.color;
-            return typeof val === 'string' ? val : undefined;
-          };
-
           const layer = L.geoJSON(geojson, {
             filter: (feature) => {
               const p = (feature.properties ?? {}) as ArcGisBandProps;
-              return mapStreetColorToZone(getRawColor(p)) !== null;
+              return mapStreetColorToZone(getRawBandColor(p, colorField)) !== null;
             },
             style: (feature) => {
               const p = (feature?.properties ?? {}) as ArcGisBandProps;
-              const mapped = mapStreetColorToZone(getRawColor(p));
+              const mapped = mapStreetColorToZone(
+                getRawBandColor(p, colorField),
+              );
               const palette =
                 TARIFF_COLOR_HEX[mapped?.color ?? 'blue'] ??
                 TARIFF_COLOR_HEX.blue;
@@ -466,7 +570,9 @@ export function CityMap({
             },
             onEachFeature: (feature, featureLayer) => {
               const p = (feature.properties ?? {}) as ArcGisBandProps;
-              const mapped = mapStreetColorToZone(getRawColor(p));
+              const mapped = mapStreetColorToZone(
+                getRawBandColor(p, colorField),
+              );
               if (!mapped) return;
 
               const zoneEval =
@@ -476,34 +582,30 @@ export function CityMap({
               if (!streetTariffMap.has(mapped.label)) {
                 streetTariffMap.set(mapped.label, {
                   id: mapped.label,
+                  zoneId: mapped.zoneId,
                   label: mapped.label,
                   stroke: palette.stroke,
                   fill: palette.fill,
                 });
               }
 
-              const detailParts: string[] = [];
-              if (p.Res_NumPlazas) {
-                detailParts.push(
-                  `${p.Res_NumPlazas} ${p.Res_NumPlazas === 1 ? 'plaza' : 'plazas'}`,
-                );
-              }
-              if (p.Bateria_Linea) {
-                detailParts.push(`en ${p.Bateria_Linea.toLowerCase()}`);
-              }
-
               const popupProps: GeoJsonFeatureProps = {
-                name: detailParts.length > 0 ? detailParts.join(' ') : mapped.label,
+                name: buildBandLabel(p, mapped.label),
                 zoneId: mapped.zoneId,
               };
 
               featureLayer.bindPopup(buildPopupHtml(popupProps, zoneEval));
-              boundStreets.push({ layer: featureLayer, props: popupProps });
+              boundStreets.push({
+                layer: featureLayer,
+                props: popupProps,
+                isLine: true,
+              });
             },
           }).addTo(mapRef.current);
 
           streetLayerRef.current = layer;
           boundStreetFeaturesRef.current = boundStreets;
+          setStreetGeoJson(geojson);
           setStreetLegendTariffs(Array.from(streetTariffMap.values()));
           setLoadingStreets(false);
         })
@@ -529,6 +631,42 @@ export function CityMap({
     };
   }, [city]);
 
+  // Apply interactive tariff filter & street mode softening without re-fetching GeoJSON
+  useEffect(() => {
+    const applyLayerHighlight = (
+      items: BoundFeature[],
+      baseFillOpacity: number,
+      baseOpacity: number,
+      baseLineWeight: number,
+    ) => {
+      for (const { layer, props, isLine } of items) {
+        if (!('setStyle' in layer) || typeof layer.setStyle !== 'function') {
+          continue;
+        }
+        const matchesFilter =
+          !activeTariffId || props.zoneId === activeTariffId;
+        (layer as L.Path).setStyle({
+          opacity: matchesFilter ? baseOpacity : 0.14,
+          fillOpacity: matchesFilter ? baseFillOpacity : 0.02,
+          weight: isLine
+            ? activeTariffId && matchesFilter
+              ? baseLineWeight + 1.5
+              : baseLineWeight
+            : activeTariffId && matchesFilter
+              ? 2.75
+              : 2.25,
+        });
+      }
+    };
+
+    if (streetModeActive) {
+      applyLayerHighlight(boundFeaturesRef.current, 0.03, 0.35, 3);
+      applyLayerHighlight(boundStreetFeaturesRef.current, 0.25, 0.92, 5);
+    } else {
+      applyLayerHighlight(boundFeaturesRef.current, 0.18, 0.9, 4);
+    }
+  }, [activeTariffId, streetModeActive, loadedGeoJson, streetGeoJson]);
+
   // Refresh popup contents in-place when clock/status ticks (preserves zoom & pan!)
   useEffect(() => {
     for (const { layer, props } of boundFeaturesRef.current) {
@@ -545,7 +683,66 @@ export function CityMap({
     }
   }, [zoneEvaluations]);
 
-  // Update user GPS marker
+  // Compute live GPS spatial match ("¿Estoy en zona azul ahora?") offline
+  const gpsMatch = useMemo(() => {
+    if (!userCoords || !city.hasMap) return null;
+
+    if (streetModeActive && streetGeoJson && city.streetLayer) {
+      const colorField = city.streetLayer.colorField || 'Color';
+      const streetMatch = matchPositionToGeoJson(
+        userCoords.lat,
+        userCoords.lng,
+        streetGeoJson,
+        {
+          resolveFeatureMeta: (f) => {
+            const p = (f.properties ?? {}) as ArcGisBandProps;
+            const mapped = mapStreetColorToZone(
+              getRawBandColor(p, colorField),
+            );
+            if (!mapped) return null;
+            return {
+              zoneId: mapped.zoneId,
+              name: buildBandLabel(p, mapped.label),
+            };
+          },
+        },
+      );
+      if (
+        streetMatch &&
+        (streetMatch.relation === 'inside' ||
+          streetMatch.relation === 'on_street')
+      ) {
+        return streetMatch;
+      }
+    }
+
+    if (loadedGeoJson) {
+      return matchPositionToGeoJson(
+        userCoords.lat,
+        userCoords.lng,
+        loadedGeoJson,
+      );
+    }
+
+    return null;
+  }, [
+    userCoords,
+    city.hasMap,
+    city.streetLayer,
+    streetModeActive,
+    streetGeoJson,
+    loadedGeoJson,
+  ]);
+
+  const gpsZoneEval = useMemo(() => {
+    if (!gpsMatch) return undefined;
+    return (
+      zoneEvaluations.find((z) => z.zone.id === gpsMatch.zoneId) ??
+      zoneEvaluations[0]
+    );
+  }, [gpsMatch, zoneEvaluations]);
+
+  // Update user GPS marker, accuracy circle, and auto-center if triggered from the map button
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -554,8 +751,54 @@ export function CityMap({
       userMarkerRef.current.remove();
       userMarkerRef.current = null;
     }
+    if (userAccuracyCircleRef.current) {
+      userAccuracyCircleRef.current.remove();
+      userAccuracyCircleRef.current = null;
+    }
 
     if (userCoords) {
+      if (userCoords.accuracy && userCoords.accuracy <= 250) {
+        userAccuracyCircleRef.current = L.circle(
+          [userCoords.lat, userCoords.lng],
+          {
+            radius: Math.min(userCoords.accuracy, 120),
+            color: '#2563eb',
+            weight: 1,
+            fillColor: '#3b82f6',
+            fillOpacity: 0.12,
+            interactive: false,
+          },
+        ).addTo(map);
+      }
+
+      let gpsPopupHtml = '<strong>Tu ubicación</strong>';
+      if (gpsMatch && gpsZoneEval) {
+        const pres = getZoneStatusPresentation(
+          gpsZoneEval.zone,
+          gpsZoneEval.status,
+        );
+        if (gpsMatch.relation === 'inside' || gpsMatch.relation === 'on_street') {
+          gpsPopupHtml = `<div style="font-family:system-ui,sans-serif;line-height:1.35">
+            <strong>Tu ubicación</strong><br/>
+            <span>${escapeHtml(gpsZoneEval.zone.name)}${
+              gpsMatch.featureName ? ` · ${escapeHtml(gpsMatch.featureName)}` : ''
+            }</span><br/>
+            <span style="display:inline-block;margin-top:4px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${pres.popupBg};color:${pres.popupColor}">
+              ${pres.label}
+            </span>
+          </div>`;
+        } else {
+          gpsPopupHtml = `<div style="font-family:system-ui,sans-serif;line-height:1.35">
+            <strong>Tu ubicación</strong><br/>
+            <span style="color:#475569;font-size:12px">Zona regulada más cercana a ${
+              gpsMatch.distanceMeters < 1000
+                ? `${gpsMatch.distanceMeters} m`
+                : `${(gpsMatch.distanceMeters / 1000).toFixed(1)} km`
+            }</span>
+          </div>`;
+        }
+      }
+
       userMarkerRef.current = L.circleMarker([userCoords.lat, userCoords.lng], {
         radius: 8,
         color: '#ffffff',
@@ -563,10 +806,15 @@ export function CityMap({
         fillColor: '#2563eb',
         fillOpacity: 1,
       })
-        .bindPopup('<strong>Tu ubicación</strong>')
+        .bindPopup(gpsPopupHtml)
         .addTo(map);
+
+      if (pendingCenterRef.current) {
+        pendingCenterRef.current = false;
+        map.setView([userCoords.lat, userCoords.lng], 16, { animate: true });
+      }
     }
-  }, [userCoords]);
+  }, [userCoords, gpsMatch, gpsZoneEval]);
 
   const handleFocusZone = (name: string) => {
     const map = mapRef.current;
@@ -580,20 +828,26 @@ export function CityMap({
     }
   };
 
+  const handleFocusCoords = (latLng: [number, number]) => {
+    mapRef.current?.setView(latLng, 17, { animate: true });
+  };
+
   const handleCenterUser = () => {
+    pendingCenterRef.current = true;
     if (userCoords && mapRef.current) {
       mapRef.current.setView([userCoords.lat, userCoords.lng], 16, {
         animate: true,
       });
-    } else {
-      onLocate();
     }
+    onLocate();
   };
 
   const activeLegend =
     streetModeActive && streetLegendTariffs.length > 0
       ? streetLegendTariffs
       : legendTariffs;
+
+  const canFilterByTariff = activeLegend.length >= 2;
 
   return (
     <div className="space-y-3">
@@ -621,6 +875,21 @@ export function CityMap({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Live GPS Zone Detection Card ("¿Estoy en zona azul ahora?") */}
+      {city.hasMap && userCoords && gpsMatch && (
+        <GpsZoneStatusBanner
+          cityName={city.name}
+          accuracy={userCoords.accuracy}
+          match={gpsMatch}
+          zoneEval={gpsZoneEval}
+          onFocusNearest={
+            gpsMatch.nearestLatLng
+              ? () => handleFocusCoords(gpsMatch.nearestLatLng!)
+              : undefined
+          }
+        />
       )}
 
       {mapError && (
@@ -658,7 +927,7 @@ export function CityMap({
           disabled={locating}
           className="absolute right-3 bottom-6 z-[400] flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-slate-700 shadow-md backdrop-blur active:scale-95 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200"
           aria-label="Centrar en mi ubicación GPS"
-          title="Mi ubicación"
+          title="Comprobar mi ubicación GPS"
         >
           <LocateFixed
             className={`h-5 w-5 ${locating ? 'animate-pulse text-blue-600' : ''}`}
@@ -674,7 +943,7 @@ export function CityMap({
         )}
       </div>
 
-      {/* Tariff Legend + Interactive Sectors */}
+      {/* Tariff Legend + Interactive Filter + Interactive Sectors */}
       {(activeLegend.length > 0 || sectors.length > 0) && (
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
           {/* Tariff color key + Map Source Origin Badge */}
@@ -684,7 +953,9 @@ export function CityMap({
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   {streetModeActive
                     ? 'Calles visibles por color'
-                    : 'Tipos de tarifa'}
+                    : canFilterByTariff
+                      ? 'Tipos de tarifa (toca para filtrar)'
+                      : 'Tipos de tarifa'}
                 </p>
                 {(() => {
                   const srcType: MapSourceType =
@@ -700,12 +971,10 @@ export function CityMap({
                   );
                 })()}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {activeLegend.map((t) => (
-                  <span
-                    key={t.id}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200"
-                  >
+              <div className="flex flex-wrap items-center gap-2">
+                {activeLegend.map((t) => {
+                  const isSelected = activeTariffId === t.zoneId;
+                  const swatch = (
                     <span
                       className="h-3 w-3 shrink-0 rounded-sm border"
                       style={{
@@ -715,9 +984,52 @@ export function CityMap({
                         borderColor: t.stroke,
                       }}
                     />
-                    {t.label}
-                  </span>
-                ))}
+                  );
+
+                  if (!canFilterByTariff) {
+                    return (
+                      <span
+                        key={t.id}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200"
+                      >
+                        {swatch}
+                        {t.label}
+                      </span>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        setActiveTariffId((prev) =>
+                          prev === t.zoneId ? null : t.zoneId,
+                        )
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition-all active:scale-95 ${
+                        isSelected
+                          ? 'border-blue-500 bg-blue-50 text-blue-800 ring-1 ring-blue-500/40 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200'
+                          : activeTariffId
+                            ? 'border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-500'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {swatch}
+                      {t.label}
+                    </button>
+                  );
+                })}
+                {activeTariffId && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTariffId(null)}
+                    className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Ver todas
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -749,11 +1061,146 @@ export function CityMap({
             <p className="border-t border-slate-100 pt-2.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
               {streetModeActive
                 ? 'Toca cualquier calle pintada para ver plazas, estado y horario en tiempo real.'
-                : 'Toca cualquier zona del mapa para ver su estado y horario en tiempo real.'}
+                : 'Toca cualquier zona o calle del mapa para ver su estado y horario en tiempo real.'}
             </p>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+interface GpsZoneStatusBannerProps {
+  cityName: string;
+  accuracy?: number;
+  match: NonNullable<ReturnType<typeof matchPositionToGeoJson>>;
+  zoneEval?: ZoneEvaluation;
+  onFocusNearest?: () => void;
+}
+
+function GpsZoneStatusBanner({
+  cityName,
+  accuracy,
+  match,
+  zoneEval,
+  onFocusNearest,
+}: GpsZoneStatusBannerProps) {
+  const accuracyLabel = accuracy ? ` · ±${accuracy} m` : '';
+
+  if (
+    (match.relation === 'inside' || match.relation === 'on_street') &&
+    zoneEval
+  ) {
+    const { zone, status } = zoneEval;
+    const pres = getZoneStatusPresentation(zone, status);
+    const palette = TARIFF_COLOR_HEX[zone.color] ?? TARIFF_COLOR_HEX.blue;
+
+    const cardClasses = pres.isPaidNow
+      ? 'border-rose-200 bg-rose-50/90 text-rose-950 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-100'
+      : pres.isLimitedNow
+        ? 'border-amber-200 bg-amber-50/90 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100'
+        : 'border-emerald-200 bg-emerald-50/90 text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-100';
+
+    const badgeClasses = pres.isPaidNow
+      ? 'bg-rose-600 text-white'
+      : pres.isLimitedNow
+        ? 'bg-amber-600 text-white'
+        : 'bg-emerald-600 text-white';
+
+    const proximityLabel =
+      match.relation === 'inside'
+        ? 'Estás dentro de esta zona'
+        : `En esta calle (~${match.distanceMeters} m)`;
+
+    return (
+      <div className={`rounded-2xl border p-3 text-xs shadow-xs ${cardClasses}`}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2 min-w-0">
+            <span
+              className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: palette.fill }}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="font-semibold leading-snug">
+                {zone.name}
+                {match.featureName ? ` · ${match.featureName}` : ''}
+              </p>
+              <p className="text-[11px] opacity-80">
+                {proximityLabel}
+                {accuracyLabel}
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide ${badgeClasses}`}
+          >
+            {pres.label}
+          </span>
+        </div>
+
+        {(status.nextChange || zone.maxDurationMinutes) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-4.5 text-[11px] opacity-90">
+            {status.nextChange && (
+              <span>
+                {pres.nextVerb}{' '}
+                <strong>
+                  {status.nextChange.dayLabel} {status.nextChange.localTime}
+                </strong>{' '}
+                ({pres.isFreeNow ? 'en ' : 'quedan '}
+                {formatMinutesRemaining(status.nextChange.minutesUntil)})
+              </span>
+            )}
+            {zone.maxDurationMinutes && (
+              <span>
+                Máx.{' '}
+                <strong>{formatDurationMinutes(zone.maxDurationMinutes)}</strong>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (match.relation === 'nearby' && zoneEval) {
+    const pres = getZoneStatusPresentation(zoneEval.zone, zoneEval.status);
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+        <div className="flex items-start gap-2 min-w-0">
+          <Navigation className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
+          <div className="min-w-0">
+            <p className="font-medium">
+              Sin regulación exacta en tu punto{accuracyLabel}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Más cercana a <strong>{match.distanceMeters} m</strong>:{' '}
+              {zoneEval.zone.name}
+              {match.featureName ? ` · ${match.featureName}` : ''} ({pres.label.toLowerCase()})
+            </p>
+          </div>
+        </div>
+        {onFocusNearest && (
+          <button
+            type="button"
+            onClick={onFocusNearest}
+            className="shrink-0 rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100 active:scale-95 dark:bg-blue-950/60 dark:text-blue-300"
+          >
+            Enfocar
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
+      <LocateFixed className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+      <span>
+        Tu ubicación está fuera de las zonas pintadas de {cityName} (más cercana
+        a {(match.distanceMeters / 1000).toFixed(1)} km{accuracyLabel}).
+      </span>
     </div>
   );
 }
