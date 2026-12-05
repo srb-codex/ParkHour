@@ -103,6 +103,13 @@ export interface MapSourceInfo {
   updatedAt?: string;
 }
 
+export interface FreeParkingSpot {
+  name: string;
+  lat: number;
+  lng: number;
+  isParkRide?: boolean;
+}
+
 export interface City {
   id: string;
   name: string;

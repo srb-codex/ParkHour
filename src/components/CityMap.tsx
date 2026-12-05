@@ -10,8 +10,14 @@ import {
 } from 'lucide-react';
 import { formatMinutesRemaining } from '../engine/scheduleEngine';
 import { matchPositionToGeoJson } from '../engine/spatialMatch';
+import {
+  findNearestFreeParking,
+  formatDistanceMeters,
+  loadFreeParkingIndex,
+} from '../data/freeParking';
 import type {
   City,
+  FreeParkingSpot,
   MapSourceType,
   ParkingZone,
   TimeRange,
@@ -276,6 +282,21 @@ function buildPopupHtml(
   </div>`;
 }
 
+function buildFreeParkingPopupHtml(spot: FreeParkingSpot): string {
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`;
+  return `<div style="font-family:system-ui,-apple-system,sans-serif;min-width:175px;line-height:1.35">
+    <div style="font-weight:700;font-size:13px;color:#0f172a;margin-bottom:6px">${escapeHtml(spot.name)}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:#d1fae5;color:#047857">
+        GRATUITO
+      </span>
+      <a href="${directionsUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:8px;font-size:11px;font-weight:600;background:#059669;color:#ffffff;text-decoration:none">
+        Cómo llegar
+      </a>
+    </div>
+  </div>`;
+}
+
 export function CityMap({
   city,
   zoneEvaluations,
@@ -287,6 +308,9 @@ export function CityMap({
   const mapRef = useRef<L.Map | null>(null);
   const geoLayerRef = useRef<L.GeoJSON | null>(null);
   const streetLayerRef = useRef<L.GeoJSON | null>(null);
+  const freeParkingLayerRef = useRef<L.LayerGroup | null>(null);
+  const freeMarkerMapRef = useRef<Map<string, L.Marker>>(new Map());
+  const pendingFreePopupRef = useRef<string | null>(null);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
   const userAccuracyCircleRef = useRef<L.Circle | null>(null);
   const featureLayersRef = useRef<Map<string, L.Layer>>(new Map());
@@ -310,6 +334,8 @@ export function CityMap({
   const [streetGeoJson, setStreetGeoJson] =
     useState<GeoJSON.FeatureCollection | null>(null);
   const [activeTariffId, setActiveTariffId] = useState<string | null>(null);
+  const [freeSpots, setFreeSpots] = useState<FreeParkingSpot[]>([]);
+  const [showFreeParking, setShowFreeParking] = useState(true);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -683,6 +709,64 @@ export function CityMap({
     }
   }, [zoneEvaluations]);
 
+  // Load offline free disuasorio parkings for the active city (works for all 368 cities)
+  useEffect(() => {
+    let cancelled = false;
+    setFreeSpots([]);
+    loadFreeParkingIndex().then((index) => {
+      if (!cancelled) {
+        setFreeSpots(index[city.id] ?? []);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [city.id]);
+
+  // Render/toggle disuasorio "P" markers without altering user zoom or pan
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (freeParkingLayerRef.current) {
+      freeParkingLayerRef.current.remove();
+      freeParkingLayerRef.current = null;
+    }
+    freeMarkerMapRef.current.clear();
+
+    if (!showFreeParking || freeSpots.length === 0) return;
+
+    const icon = L.divIcon({
+      className: '',
+      html: '<div style="width:26px;height:26px;border-radius:9999px;background:#059669;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(15,23,42,0.35);display:flex;align-items:center;justify-content:center;color:#ffffff;font-weight:800;font-size:13px;font-family:system-ui,-apple-system,sans-serif;line-height:1">P</div>',
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
+      popupAnchor: [0, -14],
+    });
+
+    const markers: L.Marker[] = [];
+    for (const spot of freeSpots) {
+      const marker = L.marker([spot.lat, spot.lng], {
+        icon,
+        title: spot.name,
+      }).bindPopup(buildFreeParkingPopupHtml(spot));
+      const key = `${spot.lat},${spot.lng}`;
+      freeMarkerMapRef.current.set(key, marker);
+      markers.push(marker);
+    }
+
+    const group = L.layerGroup(markers).addTo(map);
+    freeParkingLayerRef.current = group;
+
+    if (pendingFreePopupRef.current) {
+      const targetMarker = freeMarkerMapRef.current.get(
+        pendingFreePopupRef.current,
+      );
+      pendingFreePopupRef.current = null;
+      targetMarker?.openPopup();
+    }
+  }, [freeSpots, showFreeParking]);
+
   // Compute live GPS spatial match ("¿Estoy en zona azul ahora?") offline
   const gpsMatch = useMemo(() => {
     if (!userCoords || !city.hasMap) return null;
@@ -832,6 +916,33 @@ export function CityMap({
     mapRef.current?.setView(latLng, 17, { animate: true });
   };
 
+  const nearestFree = useMemo(() => {
+    if (!userCoords || freeSpots.length === 0) return null;
+    return findNearestFreeParking(userCoords.lat, userCoords.lng, freeSpots);
+  }, [userCoords, freeSpots]);
+
+  const handleFocusFreeSpot = (spot: FreeParkingSpot) => {
+    const key = `${spot.lat},${spot.lng}`;
+    mapRef.current?.setView([spot.lat, spot.lng], 16, { animate: true });
+    if (!showFreeParking) {
+      pendingFreePopupRef.current = key;
+      setShowFreeParking(true);
+    } else {
+      freeMarkerMapRef.current.get(key)?.openPopup();
+    }
+  };
+
+  const showSeparateNearestFreeBar = Boolean(
+    userCoords &&
+      nearestFree &&
+      !(
+        gpsMatch &&
+        (gpsMatch.relation === 'inside' || gpsMatch.relation === 'on_street') &&
+        gpsZoneEval &&
+        getZoneStatusPresentation(gpsZoneEval.zone, gpsZoneEval.status).isPaidNow
+      ),
+  );
+
   const handleCenterUser = () => {
     pendingCenterRef.current = true;
     if (userCoords && mapRef.current) {
@@ -889,7 +1000,39 @@ export function CityMap({
               ? () => handleFocusCoords(gpsMatch.nearestLatLng!)
               : undefined
           }
+          nearestFree={nearestFree}
+          onFocusNearestFree={
+            nearestFree
+              ? () => handleFocusFreeSpot(nearestFree.spot)
+              : undefined
+          }
         />
+      )}
+
+      {/* Nearest Free Disuasorio Quick Action (all 368 cities when GPS active) */}
+      {showSeparateNearestFreeBar && nearestFree && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/85 px-3 py-2 text-xs text-emerald-950 shadow-xs dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-100">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-extrabold text-white"
+              aria-hidden="true"
+            >
+              P
+            </span>
+            <span className="truncate">
+              Disuasorio más cercano (
+              <strong>{formatDistanceMeters(nearestFree.distanceMeters)}</strong>
+              ) · {nearestFree.spot.name}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleFocusFreeSpot(nearestFree.spot)}
+            className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 active:scale-95"
+          >
+            Ver
+          </button>
+        </div>
       )}
 
       {mapError && (
@@ -943,21 +1086,32 @@ export function CityMap({
         )}
       </div>
 
-      {/* Tariff Legend + Interactive Filter + Interactive Sectors */}
-      {(activeLegend.length > 0 || sectors.length > 0) && (
+      {/* Tariff Legend + Interactive Filter + Disuasorios Toggle + Interactive Sectors */}
+      {(activeLegend.length > 0 || sectors.length > 0 || freeSpots.length > 0) && (
         <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-          {/* Tariff color key + Map Source Origin Badge */}
-          {activeLegend.length > 0 && (
+          {/* Tariff color key + Disuasorios toggle + Map Source Origin Badge */}
+          {(activeLegend.length > 0 || freeSpots.length > 0) && (
             <div>
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  {streetModeActive
-                    ? 'Calles visibles por color'
-                    : canFilterByTariff
-                      ? 'Tipos de tarifa (toca para filtrar)'
-                      : 'Tipos de tarifa'}
+                  {activeLegend.length === 0
+                    ? 'Aparcamientos gratuitos'
+                    : streetModeActive
+                      ? 'Calles visibles por color'
+                      : canFilterByTariff
+                        ? 'Tipos de tarifa (toca para filtrar)'
+                        : 'Tipos de tarifa'}
                 </p>
                 {(() => {
+                  if (activeLegend.length === 0) {
+                    return (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${MAP_SOURCE_STYLES.osm.badgeClass}`}
+                      >
+                        Origen: OpenStreetMap
+                      </span>
+                    );
+                  }
                   const srcType: MapSourceType =
                     city.mapSource?.type ?? 'official_gis';
                   const style = MAP_SOURCE_STYLES[srcType];
@@ -1030,6 +1184,28 @@ export function CityMap({
                     Ver todas
                   </button>
                 )}
+                {freeSpots.length > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={showFreeParking}
+                    onClick={() => setShowFreeParking((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition-all active:scale-95 ${
+                      showFreeParking
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-500/30 dark:border-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-200'
+                        : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold text-white ${
+                        showFreeParking ? 'bg-emerald-600' : 'bg-slate-400'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      P
+                    </span>
+                    Disuasorios ({freeSpots.length})
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1076,6 +1252,8 @@ interface GpsZoneStatusBannerProps {
   match: NonNullable<ReturnType<typeof matchPositionToGeoJson>>;
   zoneEval?: ZoneEvaluation;
   onFocusNearest?: () => void;
+  nearestFree?: { spot: FreeParkingSpot; distanceMeters: number } | null;
+  onFocusNearestFree?: () => void;
 }
 
 function GpsZoneStatusBanner({
@@ -1084,6 +1262,8 @@ function GpsZoneStatusBanner({
   match,
   zoneEval,
   onFocusNearest,
+  nearestFree,
+  onFocusNearestFree,
 }: GpsZoneStatusBannerProps) {
   const accuracyLabel = accuracy ? ` · ±${accuracy} m` : '';
 
@@ -1158,6 +1338,30 @@ function GpsZoneStatusBanner({
                 <strong>{formatDurationMinutes(zone.maxDurationMinutes)}</strong>
               </span>
             )}
+          </div>
+        )}
+        {pres.isPaidNow && nearestFree && onFocusNearestFree && (
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-rose-200/80 pt-2 dark:border-rose-800/60">
+            <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-emerald-800 dark:text-emerald-300">
+              <span
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-extrabold text-white"
+                aria-hidden="true"
+              >
+                P
+              </span>
+              <span className="truncate font-medium">
+                Disuasorio gratuito a{' '}
+                {formatDistanceMeters(nearestFree.distanceMeters)} ·{' '}
+                {nearestFree.spot.name}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onFocusNearestFree}
+              className="shrink-0 rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-700 active:scale-95"
+            >
+              Ver
+            </button>
           </div>
         )}
       </div>
